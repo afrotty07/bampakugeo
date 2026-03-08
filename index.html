@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>GeoTIFF Tile Viewer | Osaka 2025 Ortho</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Outfit:wght@600&display=swap" rel="stylesheet">
+    
+    <!-- Leaflet -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <style>
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.4);
+            --accent-color: #6366f1;
+            --text-main: #1f2937;
+        }
+
+        body { 
+            margin: 0; 
+            padding: 0; 
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            background: #0f172a;
+        }
+
+        #map { 
+            position: absolute; 
+            top: 0; 
+            bottom: 0; 
+            width: 100%; 
+            z-index: 1;
+        }
+
+        .overlay-ui {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            width: 300px;
+            pointer-events: none;
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            pointer-events: auto;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            margin: 0 0 8px 0;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.25rem;
+            color: var(--text-main);
+            letter-spacing: -0.02em;
+        }
+
+        p {
+            margin: 0 0 16px 0;
+            font-size: 0.875rem;
+            color: #4b5563;
+            line-height: 1.5;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            background: var(--accent-color);
+            color: white;
+            border-radius: 6px;
+            font-size: 0.625rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 8px;
+        }
+
+        .control-group {
+            border-top: 1px solid rgba(0, 0, 0, 0.05);
+            padding-top: 16px;
+        }
+
+        .control-label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #6b7280;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        input[type="range"] {
+            flex-grow: 1;
+            cursor: pointer;
+        }
+
+        .attribution {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            z-index: 1000;
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.8);
+            background: rgba(0, 0, 0, 0.3);
+            padding: 4px 10px;
+            border-radius: 20px;
+            backdrop-filter: blur(4px);
+        }
+
+        .attribution a {
+            color: #818cf8;
+            text-decoration: none;
+        }
+
+        /* Leaflet Control Overrides */
+        .leaflet-bar {
+            border: none !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+        }
+
+        .leaflet-bar a {
+            background-color: var(--glass-bg) !important;
+            backdrop-filter: blur(8px) !important;
+            color: var(--text-main) !important;
+            border-bottom: 1px solid var(--glass-border) !important;
+        }
+
+        .leaflet-control-layers {
+            border-radius: 12px !important;
+            border: 1px solid var(--glass-border) !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+            background: var(--glass-bg) !important;
+            backdrop-filter: blur(8px) !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="map"></div>
+
+    <div class="overlay-ui">
+        <div class="glass-panel">
+            <span class="badge">GeoTIFF to XYZ Tiles</span>
+            <h1>Osaka 2025 Ortho</h1>
+            <p>配布されているGeoTIFFをタイル化し、ウェブで高速に表示できるようにしました。</p>
+            
+            <div class="control-group">
+                <span class="control-label">Layer Opacity</span>
+                <div class="slider-container">
+                    <input type="range" id="opacity-slider" min="0" max="1" step="0.01" value="1">
+                    <span id="opacity-value" style="font-size: 0.75rem; width: 30px; font-weight: 600;">100%</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="attribution">
+        Map by <a href="https://x.com/eda_hotori" target="_blank">@eda_hotori</a> | Powered by GDAL2Tiles
+    </div>
+
+    <script>
+        // Bounds extracted from gdalinfo
+        const bounds = [[34.6416667, 135.3625000], [34.6583333, 135.4000000]];
+        const center = [34.6500000, 135.3812500];
+
+        // Base Layers
+        const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 20
+        });
+
+        const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EBP, and the GIS User Community'
+        });
+
+        // Our Custom Layer
+        const customLayer = L.tileLayer('./{z}/{x}/{y}.png', {
+            minZoom: 14,
+            maxZoom: 19,
+            bounds: bounds,
+            attribution: 'User Data'
+        });
+
+        // Initialize Map
+        const map = L.map('map', {
+            center: center,
+            zoom: 18,
+            layers: [satellite, customLayer]
+        });
+
+        // Fit bounds
+        map.fitBounds(bounds);
+
+        // UI Controls
+        const opacitySlider = document.getElementById('opacity-slider');
+        const opacityValue = document.getElementById('opacity-value');
+
+        opacitySlider.addEventListener('input', (e) => {
+            const val = e.target.value;
+            customLayer.setOpacity(val);
+            opacityValue.textContent = Math.round(val * 100) + '%';
+        });
+
+        // Layer Switcher
+        const baseMaps = {
+            "Satellite (Esri)": satellite,
+            "OpenStreetMap": osm
+        };
+
+        const overlayMaps = {
+            "Converted GeoTIFF": customLayer
+        };
+
+        L.control.layers(baseMaps, overlayMaps, { collapsed: true }).addTo(map);
+
+    </script>
+</body>
+</html>
